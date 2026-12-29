@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -154,6 +155,36 @@ func TestProjectRules(t *testing.T) {
 	}
 	if code, _, errOut := runCLI(t, "run", "a.test"); code != exitUsage || !strings.Contains(errOut, "rules") {
 		t.Errorf("broken rule: exit %d %q", code, errOut)
+	}
+}
+
+func TestMissingInputPaths(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"rules", "test", "missing rules"}, "rules test missing rules: no such folder"},
+		{[]string{"import", "missing.json"}, "import missing.json: no such file"},
+		{[]string{"fleet", "missing.yaml", "snapshot"}, "fleet missing.yaml: no such file"},
+	} {
+		code, out, errOut := runCLI(t, tc.args...)
+		if code != exitUsage || out != "" || errOut != "rhythm-soundcheck: "+tc.want+"\n" {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", tc.args, code, out, errOut)
+		}
+	}
+}
+
+func TestRulesTestKeepsFileErrors(t *testing.T) {
+	// A rule can have the same relative name as the folder under test.
+	const dir = "a.yaml"
+	err := errors.Join(
+		&os.PathError{Op: "open", Path: dir, Err: os.ErrNotExist},
+		errors.New("b.yaml: not a rule"),
+	)
+	var stderr bytes.Buffer
+	if reportInputError(&stderr, "rules test", dir, "folder", err) || stderr.Len() != 0 {
+		t.Errorf("reported an error inside the folder as an input error: %q", stderr.String())
 	}
 }
 

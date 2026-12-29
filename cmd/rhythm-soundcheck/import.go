@@ -51,7 +51,9 @@ func cmdImport(args []string, stdout, stderr io.Writer) int {
 	src := pos[0]
 	data, err := readImport(src)
 	if err != nil {
-		fmt.Fprintln(stderr, prefix(), err)
+		if !reportInputError(stderr, "import", src, "file", err) {
+			fmt.Fprintln(stderr, prefix(), err)
+		}
 		return exitUsage
 	}
 
