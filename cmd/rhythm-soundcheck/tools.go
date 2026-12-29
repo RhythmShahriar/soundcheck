@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/signal"
@@ -51,6 +52,21 @@ func subFlags(fs *flag.FlagSet, args []string, usage string, stdout, stderr io.W
 		return nil, exitUsage, false
 	}
 	return pos, 0, true
+}
+
+// reportInputError handles errors on the supplied path itself. Leave errors
+// for files inside a rules folder to the caller so they keep their context.
+func reportInputError(stderr io.Writer, command, path, kind string, err error) bool {
+	pe, ok := err.(*fs.PathError) //nolint:errorlint // unwrapping can mistake a nested file for the folder
+	if !ok || pe.Path != path {
+		return false
+	}
+	reason := pe.Err.Error()
+	if errors.Is(pe.Err, fs.ErrNotExist) {
+		reason = "no such " + kind
+	}
+	fmt.Fprintf(stderr, "%s %s %s: %s\n", prefix(), command, printable(path), reason)
+	return true
 }
 
 // colorFlags adds --plain, --no-color and -q (--quiet) to a subcommand's
@@ -230,6 +246,9 @@ func cmdFleet(args []string, stdout, stderr io.Writer) int {
 	code, err = fleet.Run(ctx, bin, pos[0], pos[1], *tabs, extra, stdout)
 	if err != nil {
 		if code == 0 { // the file was refused before any site ran
+			if reportInputError(stderr, "fleet", pos[0], "file", err) {
+				return exitUsage
+			}
 			return failed(stderr, cli.UsageError{Msg: err.Error()})
 		}
 		fmt.Fprintln(stderr, prefix(), err)
@@ -398,6 +417,9 @@ func cmdRules(args []string, stdout, stderr io.Writer) int {
 			rep, err = rules.TestBuiltin()
 		}
 		if err != nil {
+			if reportInputError(stderr, "rules test", dir, "folder", err) {
+				return exitUsage
+			}
 			return failed(stderr, cli.Usagef("%s: %v", dir, err))
 		}
 		for _, f := range rep.Failures {
