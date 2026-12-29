@@ -17,6 +17,7 @@ import (
 
 	"github.com/RhythmShahriar/rhythm/kit"
 	"github.com/RhythmShahriar/rhythm/kit/cli"
+	"github.com/RhythmShahriar/soundcheck/config"
 	// Turns off rod's -rod flag before rod's init reads os.Args; the
 	// package doc says why its init runs first.
 	_ "github.com/RhythmShahriar/soundcheck/internal/norodflag"
@@ -55,7 +56,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprint(stdout, named(u))
 				return exitOK
 			}
-			fmt.Fprintf(stderr, "%s no help on %q; topics are %s\n", prefix(), strings.Join(asked, " "), strings.Join(topicNames(), ", "))
+			names := topicNames()
+			hint := ""
+			if len(asked) == 1 {
+				hint = config.DidYouMean(strings.TrimSpace(asked[0]), names)
+			}
+			fmt.Fprintf(stderr, "%s no help on %q%s; topics are %s\n", prefix(), strings.Join(asked, " "), hint, strings.Join(names, ", "))
 			return exitUsage
 		}
 		usage(stdout)
