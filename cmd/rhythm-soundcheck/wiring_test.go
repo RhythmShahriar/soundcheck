@@ -587,6 +587,10 @@ func TestHelpTopics(t *testing.T) {
 		!strings.Contains(errOut, `no help on "nosuch"; topics are accept, compare, demo, eaa,`) {
 		t.Errorf("help nosuch: exit %d %q %q", code, out, errOut)
 	}
+	if code, out, errOut := runCLI(t, "help", "acept"); code != exitUsage || out != "" ||
+		!strings.Contains(errOut, `no help on "acept" (did you mean "accept"?); topics are`) {
+		t.Errorf("help acept: exit %d %q %q", code, out, errOut)
+	}
 	if code, out, _ := runCLI(t, "help", "eaa", "--help"); code != exitOK || !strings.Contains(out, "EAA") {
 		t.Errorf("help eaa --help: exit %d", code)
 	}
